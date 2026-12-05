@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="QR Forge" />
+  <meta name="description" content="Generador móvil de códigos QR offline impulsado por Rust y WebAssembly." />
+  <title>QR Forge — Rust WASM</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+            <path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/>
+          </svg>
+        </div>
+        <div>
+          <h1>QR Forge</h1>
+          <span class="badge" id="wasm-status">Cargando Rust…</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="install-btn" class="icon-btn hidden" title="Instalar app" aria-label="Instalar aplicación">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+        </button>
+        <button id="theme-btn" class="icon-btn" title="Cambiar tema" aria-label="Cambiar tema claro/oscuro">
+          <svg id="theme-icon-sun" class="hidden" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"/>
+            <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+          <svg id="theme-icon-moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="app-main">
+      <!-- Live QR Preview (visible on Create & Style views) -->
+      <section id="preview-card" class="preview-card">
+        <div class="qr-stage" id="qr-preview" aria-live="polite">
+          <div class="qr-placeholder">
+            <span>Escribe contenido para generar tu QR</span>
+          </div>
+        </div>
+
+        <div class="preview-meta">
+          <span id="payload-summary" class="payload-summary">Sin contenido</span>
+          <span id="contrast-warning" class="contrast-warning hidden">⚠ Contraste bajo</span>
+        </div>
+
+        <div class="action-row">
+          <button id="btn-png" class="action-btn primary" disabled>
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            PNG
+          </button>
+          <button id="btn-svg" class="action-btn" disabled>
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            SVG
+          </button>
+          <button id="btn-share" class="action-btn" disabled>
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            Compartir
+          </button>
+          <button id="btn-save" class="action-btn" disabled title="Guardar en historial">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            Guardar
+          </button>
+        </div>
+      </section>
+
+      <!-- VIEW 1: CREATE -->
+      <section id="view-create" class="tab-view active">
+        <div class="type-pills" role="tablist" aria-label="Tipo de código QR">
+          <button class="pill active" data-type="text" role="tab" aria-selected="true">URL / Texto</button>
+          <button class="pill" data-type="vcard" role="tab" aria-selected="false">Contacto</button>
+          <button class="pill" data-type="whatsapp" role="tab" aria-selected="false">WhatsApp</button>
+          <button class="pill" data-type="email" role="tab" aria-selected="false">Email</button>
+        </div>
+
+        <!-- Form: URL / Text -->
+        <div class="qr-form active" data-form="text">
+          <label class="field">
+            <span>Enlace o texto</span>
+            <textarea id="input-text" rows="3" placeholder="https://tu-sitio.com o cualquier mensaje...">https://www.rust-lang.org</textarea>
+          </label>
+        </div>
+
+        <!-- Form: vCard -->
+        <div class="qr-form" data-form="vcard">
+          <div class="field-grid">
+            <label class="field">
+              <span>Nombre</span>
+              <input id="vc-first" type="text" placeholder="Ana" autocomplete="given-name" />
+            </label>
+            <label class="field">
+              <span>Apellido</span>
+              <input id="vc-last" type="text" placeholder="Pérez" autocomplete="family-name" />
+            </label>
+          </div>
+          <label class="field">
+            <span>Teléfono</span>
+            <input id="vc-phone" type="tel" placeholder="+34 612 345 678" autocomplete="tel" />
+          </label>
+          <label class="field">
+            <span>Correo electrónico</span>
+            <input id="vc-email" type="email" placeholder="ana@ejemplo.com" autocomplete="email" />
+          </label>
+          <div class="field-grid">
+            <label class="field">
+              <span>Empresa</span>
+              <input id="vc-org" type="text" placeholder="Rust Studio" />
+            </label>
+            <label class="field">
+              <span>Sitio web</span>
+              <input id="vc-url" type="url" placeholder="https://ejemplo.com" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Form: WhatsApp -->
+        <div class="qr-form" data-form="whatsapp">
+          <label class="field">
+            <span>Número con código de país</span>
+            <input id="wa-phone" type="tel" placeholder="+52 55 1234 5678" />
+          </label>
+          <label class="field">
+            <span>Mensaje prellenado (opcional)</span>
+            <textarea id="wa-message" rows="3" placeholder="¡Hola! Te escribo desde tu código QR..."></textarea>
+          </label>
+        </div>
+
+        <!-- Form: Email -->
+        <div class="qr-form" data-form="email">
+          <label class="field">
+            <span>Destinatario</span>
+            <input id="em-to" type="email" placeholder="contacto@ejemplo.com" />
+          </label>
+          <label class="field">
+            <span>Asunto</span>
+            <input id="em-subject" type="text" placeholder="Consulta rápida" />
+          </label>
+          <label class="field">
+            <span>Mensaje</span>
+            <textarea id="em-body" rows="3" placeholder="Hola, me gustaría saber más sobre..."></textarea>
+          </label>
+        </div>
+      </section>
+
+      <!-- VIEW 2: STYLE -->
+      <section id="view-style" class="tab-view">
+        <div class="panel">
+          <h2>Paletas rápidas</h2>
+          <div class="preset-row" id="color-presets">
+            <button class="preset-btn active" data-fg="#0f172a" data-bg="#ffffff" title="Clásico">
+              <span class="swatch" style="background:#0f172a;border-color:#ffffff"></span>Clásico
+            </button>
+            <button class="preset-btn" data-fg="#ea580c" data-bg="#fff7ed" title="Rust">
+              <span class="swatch" style="background:#ea580c;border-color:#fff7ed"></span>Rust
+            </button>
+            <button class="preset-btn" data-fg="#1d4ed8" data-bg="#eff6ff" title="Océano">
+              <span class="swatch" style="background:#1d4ed8;border-color:#eff6ff"></span>Océano
+            </button>
+            <button class="preset-btn" data-fg="#047857" data-bg="#ecfdf5" title="Bosque">
+              <span class="swatch" style="background:#047857;border-color:#ecfdf5"></span>Bosque
+            </button>
+            <button class="preset-btn" data-fg="#f8fafc" data-bg="#0f172a" title="Noche">
+              <span class="swatch" style="background:#f8fafc;border-color:#0f172a"></span>Noche
+            </button>
+          </div>
+
+          <div class="field-grid">
+            <label class="color-field">
+              <span>Color QR</span>
+              <div class="color-input-wrap">
+                <input id="style-fg" type="color" value="#0f172a" />
+                <code id="style-fg-hex">#0F172A</code>
+              </div>
+            </label>
+            <label class="color-field">
+              <span>Fondo</span>
+              <div class="color-input-wrap">
+                <input id="style-bg" type="color" value="#ffffff" />
+                <code id="style-bg-hex">#FFFFFF</code>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Diseño y exportación</h2>
+          <div class="field">
+            <span>Forma de los módulos</span>
+            <div class="segmented" id="style-shape">
+              <button class="seg-btn" data-value="square">Cuadrado</button>
+              <button class="seg-btn active" data-value="rounded">Redondeado</button>
+              <button class="seg-btn" data-value="dots">Puntos</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-row">
+              <span>Tamaño de descarga</span>
+              <strong id="style-size-label">512 × 512 px</strong>
+            </div>
+            <input id="style-size" type="range" min="256" max="1536" step="128" value="512" />
+          </div>
+
+          <div class="field">
+            <span>Corrección de errores</span>
+            <div class="segmented" id="style-ec">
+              <button class="seg-btn" data-value="L">L · 7%</button>
+              <button class="seg-btn active" data-value="M">M · 15%</button>
+              <button class="seg-btn" data-value="Q">Q · 25%</button>
+              <button class="seg-btn" data-value="H">H · 30%</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: HISTORY -->
+      <section id="view-history" class="tab-view">
+        <div class="history-toolbar">
+          <input id="history-search" type="search" placeholder="Buscar en el historial..." />
+          <button id="history-clear" class="text-btn danger">Limpiar</button>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="bottom-nav" aria-label="Navegación principal">
+      <button class="nav-btn active" data-view="create">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v6h-6"/></svg>
+        <span>Crear</span>
+      </button>
+      <button class="nav-btn" data-view="style">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+        <span>Estilo</span>
+      </button>
+      <button class="nav-btn" data-view="history">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span>Historial <em id="history-count" class="count-dot hidden">0</em></span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Toast feedback -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

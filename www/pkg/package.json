@@ -1,0 +1,14 @@
+{
+  "name": "qr_forge_wasm",
+  "type": "module",
+  "description": "Motor de generación de códigos QR en Rust compilado a WebAssembly",
+  "version": "0.1.0",
+  "files": [
+    "qr_forge_wasm_bg.wasm",
+    "qr_forge_wasm.js"
+  ],
+  "main": "qr_forge_wasm.js",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
